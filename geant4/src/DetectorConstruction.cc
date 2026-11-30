@@ -20,10 +20,11 @@ namespace {
   const G4double kMaxStep = 10.0 * um;    // 柱内带电粒子的最大步长
   const G4double kWorld   = 120.0 * mm;   // 世界：边长 120 mm 的真空立方体
 
-  // 电子枪：高度 y = 14 mm，沿 X–Z 平面的对角线入射，45°，
-  // 从左下角 (-halfXZ, -halfXZ) 射到右上角 (+halfXZ, +halfXZ)。
+  // 电子枪：高出芯片（柱阵底面 y = -20 mm）14 mm，也就是 y = -6 mm。
+  // 沿 X–Z 平面的对角线入射，45°，从左下角 (-halfXZ, -halfXZ) 射到右上角，
+  // 所以整条径迹的漂移长度都等于 kGunAboveChip。
   // 方向 = (sin45°, 0, cos45°)；枪退到左下角外 1 mm 的真空里。
-  const G4double kGunHeight = 14.0 * mm;
+  const G4double kGunAboveChip = 14.0 * mm;
   const G4double kGunAngle  = 45.0 * deg;
   const G4double kGunGap    = 1.0 * mm;   // 枪到阵列左下角的距离（在真空里）
 }
@@ -53,11 +54,13 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   fHalfHeight = halfH;
   fChipY = -halfH;              // 芯片所在平面（柱阵底面，紧贴柱阵）
 
-  // 电子枪：y = 14 mm，沿对角线方向退到左下角外 kGunGap 处，
-  // 这样射线正好从 (-halfXZ, -halfXZ) 进入阵列、从 (+halfXZ, +halfXZ) 射出。
+  // 电子枪：高出芯片 kGunAboveChip（y = -20 + 14 = -6 mm），沿对角线方向退到
+  // 左下角外 kGunGap 处，这样射线正好从 (-halfXZ, -halfXZ) 进入阵列、
+  // 从 (+halfXZ, +halfXZ) 射出。
   // 两个角都落在像素边界上；45° 斜穿时很快离开边界，不会沿壁飞行。
   fGunDir = G4ThreeVector(std::sin(kGunAngle), 0.0, std::cos(kGunAngle));
-  fGunPos = G4ThreeVector(-halfXZ, kGunHeight, -halfXZ) - kGunGap * fGunDir;
+  fGunPos = G4ThreeVector(-halfXZ, fChipY + kGunAboveChip, -halfXZ)
+            - kGunGap * fGunDir;
 
   G4cout << "[几何] 世界: 边长 " << kWorld / mm << " mm 的真空立方体, 中心在原点\n"
          << "[几何] " << kN << " x " << kN << " 根柱子, 底面 " << kSide / um
@@ -69,7 +72,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
          << fGunPos.y() / mm << ", " << fGunPos.z() / mm
          << ") mm, 方向 (" << fGunDir.x() << ", " << fGunDir.y()
          << ", " << fGunDir.z() << ")（相对 +Z 倾斜 "
-         << kGunAngle / deg << "°）" << G4endl;
+         << kGunAngle / deg << "°）, 离芯片 " << kGunAboveChip / mm
+         << " mm" << G4endl;
 
   auto* nist = G4NistManager::Instance();
   G4Material* air = nist->FindOrBuildMaterial("G4_AIR");
